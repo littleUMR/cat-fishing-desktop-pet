@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -69,13 +69,18 @@ partial class Pet {
   AddPager(pondPage,(GameBalance.PondNames.Length+2)/3,9,201,p=>{pondPage=p;RenderPage();});content.Controls.Add(MakeLabel(NextGoal(),139,202,305,22,false));
  }
  void RenderGoals(){
-  for(int i=goalPage*3;i<Math.Min(GameBalance.Milestones.Length,(goalPage+1)*3);i++){int index=i;int y=31+(i%3)*55;var tile=new PondCard{Left=9,Top=y,Width=446,Height=51};tile.Controls.Add(MakeLabel(GameBalance.MilestoneNames[i],11,4,150,23,true));tile.Controls.Add(MakeLabel("奖励 "+GameBalance.MilestoneRewards[i]+" 金币 + "+GameBalance.MilestoneOutfitName(i),11,28,318,19,false));tile.Controls.Add(MakeLabel(data.Experience+" / "+GameBalance.Milestones[i],170,6,160,20,false));var claim=MakeButton(data.ClaimedGoals[i]?"已领取":data.Experience>=GameBalance.Milestones[i]?"领取奖励":"继续积累",93,29,true);claim.Location=new Point(340,10);claim.Enabled=!data.ClaimedGoals[i]&&data.Experience>=GameBalance.Milestones[i];claim.Click+=(s,e)=>{if(!data.ClaimedGoals[index]&&data.Experience>=GameBalance.Milestones[index]){data.ClaimedGoals[index]=true;data.Coins+=GameBalance.MilestoneRewards[index];GrantGoalCosmetic(index,true);Save();RenderPage();}};tile.Controls.Add(claim);content.Controls.Add(tile);}
+  var order=GoalOrder(data.ClaimedGoals);for(int slot=goalPage*3;slot<Math.Min(order.Length,(goalPage+1)*3);slot++){int i=order[slot],index=i;int y=31+(slot%3)*55;var tile=new PondCard{Left=9,Top=y,Width=446,Height=51};tile.Controls.Add(MakeLabel(GameBalance.MilestoneNames[i],11,4,150,23,true));tile.Controls.Add(MakeLabel("奖励 "+GameBalance.MilestoneRewards[i]+" 金币 + "+GameBalance.MilestoneOutfitName(i),11,28,318,19,false));tile.Controls.Add(MakeLabel(data.Experience+" / "+GameBalance.Milestones[i],170,6,160,20,false));var claim=MakeButton(data.ClaimedGoals[i]?"已领取":data.Experience>=GameBalance.Milestones[i]?"领取奖励":"继续积累",93,29,true);claim.Location=new Point(340,10);claim.Enabled=!data.ClaimedGoals[i]&&data.Experience>=GameBalance.Milestones[i];claim.Click+=(s,e)=>{if(!data.ClaimedGoals[index]&&data.Experience>=GameBalance.Milestones[index]){data.ClaimedGoals[index]=true;data.Coins+=GameBalance.MilestoneRewards[index];GrantGoalCosmetic(index,true);Save();RenderPage();}};tile.Controls.Add(claim);content.Controls.Add(tile);}
   AddPager(goalPage,(GameBalance.Milestones.Length+2)/3,9,201,p=>{goalPage=p;RenderPage();});
  }
  void AddPager(int page,int pages,int x,int y,Action<int> changed){if(pages<=1)return;var previous=MakeButton("‹",28,23,false);previous.Location=new Point(x,y);previous.Enabled=page>0;previous.Click+=(s,e)=>changed(page-1);content.Controls.Add(previous);content.Controls.Add(MakeLabel((page+1)+" / "+pages,x+35,y+2,52,21,false));var next=MakeButton("›",28,23,false);next.Location=new Point(x+87,y);next.Enabled=page+1<pages;next.Click+=(s,e)=>changed(page+1);content.Controls.Add(next);}
  public static GraphicsPath UiOutline(Rectangle bounds,int diameter){var p=new GraphicsPath();p.AddArc(bounds.X,bounds.Y,diameter,diameter,180,90);p.AddArc(bounds.Right-diameter,bounds.Y,diameter,diameter,270,90);p.AddArc(bounds.Right-diameter,bounds.Bottom-diameter,diameter,diameter,0,90);p.AddArc(bounds.X,bounds.Bottom-diameter,diameter,diameter,90,90);p.CloseFigure();return p;}
- void RenderSettings(){var panel=new PondCard{Left=12,Top=35,Width=438,Height=94};panel.Controls.Add(MakeLabel("显示键位",20,18,220,30,true));panel.Controls.Add(MakeLabel("关闭后仍可通过键盘和鼠标捕鱼",20,55,300,25,false));var toggle=new CheckBox{Appearance=Appearance.Button,TextAlign=ContentAlignment.MiddleCenter,Left=327,Top=23,Width=92,Height=34,Checked=data.ShowKeys!=false,FlatStyle=FlatStyle.Flat,Font=new Font("Microsoft YaHei UI",10,FontStyle.Bold)};Action refresh=()=>{toggle.Text=toggle.Checked?"已开启":"已关闭";toggle.BackColor=toggle.Checked?green:Color.LightGray;};refresh();toggle.CheckedChanged+=(s,e)=>{data.ShowKeys=toggle.Checked;refresh();Save();Invalidate();};panel.Controls.Add(toggle);content.Controls.Add(panel);var quit=MakeButton("退出桌宠",120,38,false);quit.Location=new Point(12,164);quit.Click+=(s,e)=>Close();content.Controls.Add(quit);}
- void RenderRoom(){
+ void RenderSettings(){
+  AddSettingToggle("显示键位","关闭后仍可通过键盘和鼠标捕鱼",29,data.ShowKeys!=false,value=>{data.ShowKeys=value;Invalidate();});
+  AddSettingToggle("桌宠始终置顶","保持桌宠显示在其他普通窗口上方",84,data.AlwaysOnTop!=false,value=>{data.AlwaysOnTop=value;ApplyWindowSettings();});
+  AddSettingToggle("全屏时隐藏桌宠","同屏应用全屏时隐藏，退出全屏后自动恢复",139,data.HideOnFullscreen==true,value=>{data.HideOnFullscreen=value;ApplyWindowSettings();});
+  var quit=MakeButton("退出桌宠",100,27,false);quit.Location=new Point(12,198);quit.Click+=(s,e)=>Close();content.Controls.Add(quit);
+ }
+  void RenderRoom(){
   content.Controls.Add(MakeLabel("昵称",12,30,136,20,false));content.Controls.Add(MakeLabel("房间号 · 同一局域网",166,30,270,20,false));
   var name=new TextBox{Left=12,Top=54,Width=86,MaxLength=16,Text=data.Nickname??"小猫",Font=new Font("Microsoft YaHei UI",10)};
   var code=new TextBox{Left=166,Top=54,Width=172,MaxLength=9,CharacterCasing=CharacterCasing.Upper,Text=activeRoomCode,Font=new Font("Microsoft YaHei UI",10)};

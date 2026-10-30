@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 [DataContract] public class SaveData {
  [DataMember] public string Nickname="小猫";
- [DataMember] public bool? ShowKeys; [DataMember] public int Coins=0; [DataMember] public int Experience=0; [DataMember] public int Pond=0; [DataMember] public int Skin=0;
+ [DataMember] public bool? AlwaysOnTop; [DataMember] public bool? HideOnFullscreen; [DataMember] public bool? ShowKeys; [DataMember] public int Coins=0; [DataMember] public int Experience=0; [DataMember] public int Pond=0; [DataMember] public int Skin=0;
   [DataMember] public int[] Inventory=new int[50]; [DataMember] public bool[] Seen=new bool[50]; [DataMember] public bool[] Skins=new bool[]{true,false,false,false,false,false,false};
  [DataMember] public int Clothes=0; [DataMember] public bool[] OwnedClothes=new bool[]{true,false,false,false,false,false,false};
  [DataMember] public int Body=0; [DataMember] public bool[] BodySkins=new bool[]{true,false,false,false,false,false,false}; [DataMember] public int TotalDraws=0; [DataMember] public int PityRare=0; [DataMember] public int PityLegend=0;
@@ -29,7 +29,7 @@ partial class Pet : Form {
  SaveData data; Random random=new Random(); List<Fish> fishes=new List<Fish>(); InputMonitor input; Timer timer; readonly System.Diagnostics.Stopwatch gameClock=System.Diagnostics.Stopwatch.StartNew(); double logicTime,roomRefreshTime,lastSaveTime; bool savePending,caughtIsNew; int frame=0; int active=-1,flash=0,paw=0,caughtType=-1,caughtTicks=0,caughtCell=-1; string toast=""; int toastTicks=0; Form menu; Image cat; Image scene; Image roomCat; Image catPaw; Image fishArt; Image lateFishArt; Image pondArt; Image hatArt; Image windowArt; Image bodyArt; Image clothesArt; Image[] extraFishArt; readonly Queue<int> respawns=new Queue<int>(); int lastCatchFrame=-100; RoomServer roomServer; RoomClient room; ListBox roomList; Label roomStatus; const int roomPort=37428; string cachedAddress; string activeRoomCode="",roomNotice="";
  const int cols=11, rows=4; string[] labels={"Q","W","E","R","T","Y","U","I","O","P","⌁","A","S","D","F","G","H","J","K","L",";","'","Z","X","C","V","B","N","M",",",".","/","空","1","2","3","4","5","6","7","8","9","0","↵","鼠标"};
  public Pet() {
-  data=LoadSave();NormalizeSave(); Text="小猫捉鱼桌宠"; FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual; Size=new Size(340,210); Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-Width-20,Screen.PrimaryScreen.WorkingArea.Bottom-Height-10); TopMost=true; ShowInTaskbar=false; DoubleBuffered=false;
+  data=LoadSave();NormalizeSave(); Text="小猫捉鱼桌宠"; FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual; Size=new Size(340,210); Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-Width-20,Screen.PrimaryScreen.WorkingArea.Bottom-Height-10); TopMost=data.AlwaysOnTop!=false; ShowInTaskbar=false; DoubleBuffered=false;
   fishShadowArt=LoadAsset("水下鱼影.png");bodyArt=LoadAsset("猫咪皮肤.png");lateFishArt=LoadAsset("后期鱼种.png");pondArt=LoadAsset("清新四季鱼塘.png")??LoadAsset("四季鱼塘.png");hatArt=LoadAsset("时装帽子.png");windowArt=LoadAsset("异形窗口.png")??LoadAsset("手绘窗口.png");clothesArt=LoadAsset("猫咪衣服.png");extraFishArt=new[]{LoadAsset("花园扩展鱼.png"),LoadAsset("月光扩展鱼.png"),LoadAsset("海边扩展鱼.png"),LoadAsset("莲花扩展鱼.png"),LoadAsset("雪境扩展鱼.png")};
   string fishArtPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"鱼图鉴.png");if(File.Exists(fishArtPath))fishArt=Image.FromFile(fishArtPath);
   string pawPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"猫爪.png");if(File.Exists(pawPath))catPaw=Image.FromFile(pawPath);
@@ -61,6 +61,7 @@ partial class Pet : Form {
   ReadInput();double now=gameClock.Elapsed.TotalMilliseconds;int steps=0;
   while(now-logicTime>=50&&steps++<4){logicTime+=50;frame++;while(respawns.Count>0&&respawns.Peek()<=frame){respawns.Dequeue();if(fishes.Count<4)Spawn();}foreach(var fish in fishes)MoveFish(fish);if(flash>0)flash--;if(paw>0)paw--;if(caughtTicks>0)caughtTicks--;if(toastTicks>0)toastTicks--;}
   if(now-logicTime>200)logicTime=now;
+  if(now>=nextVisibilityCheck){ApplyWindowSettings();nextVisibilityCheck=now+350;}
   if(now>=roomRefreshTime){UpdateRoomList();roomRefreshTime=now+250;}
   if(savePending&&now-lastSaveTime>=2000){Save();savePending=false;lastSaveTime=now;}
   PresentSurface();

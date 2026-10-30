@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -25,7 +25,7 @@ partial class Pet {
   previousSurface=SelectObject(surfaceDC,surfaceImage);surfaceBitmap=new Bitmap(Width,Height,Width*4,PixelFormat.Format32bppPArgb,bits);surfaceGraphics=Graphics.FromImage(surfaceBitmap);
  }
  void PresentSurface(){
-  if(presenting||!IsHandleCreated||IsDisposed||WindowState==FormWindowState.Minimized)return;
+  if(hiddenForFullscreen||presenting||!IsHandleCreated||IsDisposed||WindowState==FormWindowState.Minimized)return;
   presenting=true;try{EnsureSurface();surfaceGraphics.Clear(Color.Transparent);RenderScene(surfaceGraphics);surfaceGraphics.Flush();var destination=new SurfacePoint(Left,Top);var size=new SurfaceSize(Width,Height);var origin=new SurfacePoint(0,0);var blend=new AlphaBlend{Opacity=255,Format=1};lastSurfaceError=UpdateLayeredWindow(Handle,IntPtr.Zero,ref destination,ref size,surfaceDC,ref origin,0,ref blend,2)?0:Marshal.GetLastWin32Error();}finally{presenting=false;}
  }
  void ReleaseSurface(){if(surfaceGraphics!=null){surfaceGraphics.Dispose();surfaceGraphics=null;}if(surfaceBitmap!=null){surfaceBitmap.Dispose();surfaceBitmap=null;}if(surfaceDC!=IntPtr.Zero){if(previousSurface!=IntPtr.Zero)SelectObject(surfaceDC,previousSurface);if(surfaceImage!=IntPtr.Zero)DeleteObject(surfaceImage);DeleteDC(surfaceDC);}surfaceDC=surfaceImage=previousSurface=IntPtr.Zero;}
