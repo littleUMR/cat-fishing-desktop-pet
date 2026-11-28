@@ -30,17 +30,18 @@ partial class Pet {
  var navigation=new FlowLayoutPanel{Left=22,Top=100,Width=456,Height=29,Padding=new Padding(0),BackColor=Color.Transparent,WrapContents=false};string[] pages={"鱼类图鉴","鱼篓","猫猫衣橱","鱼塘选择","成长目标","设置","联机房间"};foreach(string name in pages){string target=name;var button=MakeButton(name,63,27,false);button.Margin=new Padding(0,0,2,0);button.Click+=(s,e)=>{if(pageName==target&&!(target=="鱼塘选择"&&pondInfoIndex>=0))return;if(target=="鱼塘选择")pondInfoIndex=-1;if(target=="鱼类图鉴"||target=="鱼篓"){fishPondIndex=data.Pond;fishPage=0;selectedFish=-1;}pageName=target;RenderPage();};navigation.Controls.Add(button);}menu.Controls.Add(navigation);
  content=new PondPage{Left=22,Top=136,Width=456,Height=236,AutoScroll=false};menu.Controls.Add(content);
  var close=MakeButton("×",25,24,false);close.Location=new Point(463,48);close.Click+=(s,e)=>menu.Close();menu.Controls.Add(close);
- header.MouseDown+=(s,e)=>{if(e.Button==MouseButtons.Left){ReleaseCapture();SendMessage(menu.Handle,0xA1,2,0);}};
+ menu.MouseDown+=MoveMenu;header.MouseDown+=MoveMenu;windowTitle.MouseDown+=MoveMenu;navigation.MouseDown+=MoveMenu;
  Rectangle area=Screen.FromControl(this).WorkingArea;menu.Location=new Point(Math.Max(area.Left,Math.Min(Left+Width-menu.Width,area.Right-menu.Width)),Math.Max(area.Top,Math.Min(Top-menu.Height-6,area.Bottom-menu.Height)));
  menu.Region=CreatePopupShape(popupFrame);
  menu.FormClosed+=(s,e)=>{StopLotteryAnimation();roomList=null;roomStatus=null;content=null;menu.BackgroundImage=null;if(popupFrame!=null){popupFrame.Dispose();popupFrame=null;}};RenderPage();menu.Show(this);}
+ void MoveMenu(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left&&menu!=null&&!menu.IsDisposed){ReleaseCapture();SendMessage(menu.Handle,0xA1,2,0);}}
  PondButton MakeButton(string text,int width,int height,bool primary){return new PondButton{Text=text,Width=width,Height=height,FillColor=primary?green:Color.FromArgb(249,236,211),ForeColor=ink,Font=new Font("Microsoft YaHei UI",8.5f),Cursor=Cursors.Hand};}
  Label MakeLabel(string text,int x,int y,int width,int height,bool bold){return new Label{Text=text,Left=x,Top=y,Width=width,Height=height,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,ForeColor=ink,BackColor=Color.Transparent,Font=new Font("Microsoft YaHei UI",bold?10:9,bold?FontStyle.Bold:FontStyle.Regular)};}
  void RenderPage(){
   if(content==null||content.IsDisposed)return;
   if(pageName!="猫猫衣橱"||wardrobeMode!="金币抽奖")StopLotteryAnimation();
   if(windowTitle!=null&&windowTitle.Text!=pageName)windowTitle.Text=pageName;
-  var previous=content;var next=new PondPage{Bounds=previous.Bounds,Visible=false};content=next;roomList=null;roomStatus=null;menu.SuspendLayout();
+  var previous=content;var next=new PondPage{Bounds=previous.Bounds,Visible=false};next.MouseDown+=MoveMenu;content=next;roomList=null;roomStatus=null;menu.SuspendLayout();
   try{
    content.Controls.Add(MakeLabel("金币 "+data.Coins+"   熟练度 "+data.Experience,9,2,440,24,false));
    if(pageName=="鱼类图鉴"||pageName=="鱼篓")RenderFish();else if(pageName=="猫猫衣橱")RenderSkins();else if(pageName=="鱼塘选择")RenderPonds();else if(pageName=="设置")RenderSettings();else if(pageName=="成长目标")RenderGoals();else RenderRoom();
@@ -75,10 +76,12 @@ partial class Pet {
  void AddPager(int page,int pages,int x,int y,Action<int> changed){if(pages<=1)return;var previous=MakeButton("‹",28,23,false);previous.Location=new Point(x,y);previous.Enabled=page>0;previous.Click+=(s,e)=>changed(page-1);content.Controls.Add(previous);content.Controls.Add(MakeLabel((page+1)+" / "+pages,x+35,y+2,52,21,false));var next=MakeButton("›",28,23,false);next.Location=new Point(x+87,y);next.Enabled=page+1<pages;next.Click+=(s,e)=>changed(page+1);content.Controls.Add(next);}
  public static GraphicsPath UiOutline(Rectangle bounds,int diameter){var p=new GraphicsPath();p.AddArc(bounds.X,bounds.Y,diameter,diameter,180,90);p.AddArc(bounds.Right-diameter,bounds.Y,diameter,diameter,270,90);p.AddArc(bounds.Right-diameter,bounds.Bottom-diameter,diameter,diameter,0,90);p.AddArc(bounds.X,bounds.Bottom-diameter,diameter,diameter,90,90);p.CloseFigure();return p;}
  void RenderSettings(){
-  AddSettingToggle("显示键位","关闭后仍可通过键盘和鼠标捕鱼",29,data.ShowKeys!=false,value=>{data.ShowKeys=value;Invalidate();});
-  AddSettingToggle("桌宠始终置顶","保持桌宠显示在其他普通窗口上方",84,data.AlwaysOnTop!=false,value=>{data.AlwaysOnTop=value;ApplyWindowSettings();});
-  AddSettingToggle("全屏时隐藏桌宠","同屏应用全屏时隐藏，退出全屏后自动恢复",139,data.HideOnFullscreen==true,value=>{data.HideOnFullscreen=value;ApplyWindowSettings();});
-  var quit=MakeButton("退出桌宠",100,27,false);quit.Location=new Point(12,198);quit.Click+=(s,e)=>Close();content.Controls.Add(quit);
+  RenderSettingsTabs();
+  if(updateSettings){RenderUpdateSettings();return;}
+  AddSettingToggle("显示键位","关闭后仍可通过键盘和鼠标捕鱼",64,data.ShowKeys!=false,value=>{data.ShowKeys=value;Invalidate();});
+  AddSettingToggle("桌宠始终置顶","保持桌宠显示在其他普通窗口上方",106,data.AlwaysOnTop!=false,value=>{data.AlwaysOnTop=value;ApplyWindowSettings();});
+  AddSettingToggle("全屏时隐藏桌宠","全屏时隐藏，退出全屏后自动恢复",148,data.HideOnFullscreen==true,value=>{data.HideOnFullscreen=value;ApplyWindowSettings();});
+  AddPetScaleSetting();
  }
   void RenderRoom(){
   content.Controls.Add(MakeLabel("昵称",12,30,136,20,false));content.Controls.Add(MakeLabel("房间号 · 同一局域网",166,30,270,20,false));

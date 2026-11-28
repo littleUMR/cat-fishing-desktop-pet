@@ -2,3 +2,7 @@ save*.json*
 *.tmp
 .build/
 *.pdb
+
+CatFishing.exe
+验证/
+.updates/

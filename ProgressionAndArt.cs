@@ -12,6 +12,7 @@ partial class Pet {
  readonly Dictionary<string,Rectangle> artBounds=new Dictionary<string,Rectangle>();
  Image LoadAsset(string name){string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name);return File.Exists(file)?Image.FromFile(file):null;}
  void NormalizeSave(){
+  if(Array.IndexOf(PetScaleOptions,data.PetScalePercent)<0)data.PetScalePercent=100;
   if(data.OwnedClothes==null)data.OwnedClothes=new bool[0];Array.Resize(ref data.OwnedClothes,GameBalance.ClothesNames.Length);data.OwnedClothes[0]=true;data.Clothes=Math.Max(0,Math.Min(data.OwnedClothes.Length-1,data.Clothes));if(!data.OwnedClothes[data.Clothes])data.Clothes=0;
   if(data.Inventory==null)data.Inventory=new int[0];if(data.Seen==null)data.Seen=new bool[0];if(data.Skins==null)data.Skins=new bool[0];
   if(data.BodySkins==null)data.BodySkins=new bool[0];Array.Resize(ref data.BodySkins,GameBalance.BodyNames.Length);data.BodySkins[0]=true;data.Body=Math.Max(0,Math.Min(data.BodySkins.Length-1,data.Body));if(!data.BodySkins[data.Body])data.Body=0;

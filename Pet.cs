@@ -12,6 +12,7 @@ using System.Windows.Forms;
 
 [DataContract] public class SaveData {
  [DataMember] public string Nickname="小猫";
+ [DataMember] public int PetScalePercent=100;
  [DataMember] public bool? AlwaysOnTop; [DataMember] public bool? HideOnFullscreen; [DataMember] public bool? ShowKeys; [DataMember] public int Coins=0; [DataMember] public int Experience=0; [DataMember] public int Pond=0; [DataMember] public int Skin=0;
   [DataMember] public int[] Inventory=new int[50]; [DataMember] public bool[] Seen=new bool[50]; [DataMember] public bool[] Skins=new bool[]{true,false,false,false,false,false,false};
  [DataMember] public int Clothes=0; [DataMember] public bool[] OwnedClothes=new bool[]{true,false,false,false,false,false,false};
@@ -29,7 +30,7 @@ partial class Pet : Form {
  SaveData data; Random random=new Random(); List<Fish> fishes=new List<Fish>(); InputMonitor input; Timer timer; readonly System.Diagnostics.Stopwatch gameClock=System.Diagnostics.Stopwatch.StartNew(); double logicTime,roomRefreshTime,lastSaveTime; bool savePending,caughtIsNew; int frame=0; int active=-1,flash=0,paw=0,caughtType=-1,caughtTicks=0,caughtCell=-1; string toast=""; int toastTicks=0; Form menu; Image cat; Image scene; Image roomCat; Image catPaw; Image fishArt; Image lateFishArt; Image pondArt; Image hatArt; Image windowArt; Image bodyArt; Image clothesArt; Image[] extraFishArt; readonly Queue<int> respawns=new Queue<int>(); int lastCatchFrame=-100; RoomServer roomServer; RoomClient room; ListBox roomList; Label roomStatus; const int roomPort=37428; string cachedAddress; string activeRoomCode="",roomNotice="";
  const int cols=11, rows=4; string[] labels={"Q","W","E","R","T","Y","U","I","O","P","⌁","A","S","D","F","G","H","J","K","L",";","'","Z","X","C","V","B","N","M",",",".","/","空","1","2","3","4","5","6","7","8","9","0","↵","鼠标"};
  public Pet() {
-  data=LoadSave();NormalizeSave(); Text="小猫捉鱼桌宠"; FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual; Size=new Size(340,210); Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-Width-20,Screen.PrimaryScreen.WorkingArea.Bottom-Height-10); TopMost=data.AlwaysOnTop!=false; ShowInTaskbar=false; DoubleBuffered=false;
+  data=LoadSave();NormalizeSave(); Text="小猫捉鱼桌宠"; FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.Manual; Size=ScaledPetSize; Location=new Point(Screen.PrimaryScreen.WorkingArea.Right-Width-20,Screen.PrimaryScreen.WorkingArea.Bottom-Height-10); TopMost=data.AlwaysOnTop!=false; ShowInTaskbar=false; DoubleBuffered=false;
   fishShadowArt=LoadAsset("水下鱼影.png");bodyArt=LoadAsset("猫咪皮肤.png");lateFishArt=LoadAsset("后期鱼种.png");pondArt=LoadAsset("清新四季鱼塘.png")??LoadAsset("四季鱼塘.png");hatArt=LoadAsset("时装帽子.png");windowArt=LoadAsset("异形窗口.png")??LoadAsset("手绘窗口.png");clothesArt=LoadAsset("猫咪衣服.png");extraFishArt=new[]{LoadAsset("花园扩展鱼.png"),LoadAsset("月光扩展鱼.png"),LoadAsset("海边扩展鱼.png"),LoadAsset("莲花扩展鱼.png"),LoadAsset("雪境扩展鱼.png")};
   string fishArtPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"鱼图鉴.png");if(File.Exists(fishArtPath))fishArt=Image.FromFile(fishArtPath);
   string pawPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"猫爪.png");if(File.Exists(pawPath))catPaw=Image.FromFile(pawPath);
@@ -39,20 +40,21 @@ partial class Pet : Form {
   for(int i=0;i<4;i++) Spawn();
   input=new InputMonitor();
   timer=new Timer(); timer.Interval=33; timer.Tick+=(s,e)=>Tick(); timer.Start();
-  MouseDown+=(s,e)=>{ if(e.Button==MouseButtons.Left && e.Y<78 && e.X<300){ReleaseCapture(); SendMessage(Handle,0xA1,2,0);} };
-  MouseClick+=(s,e)=>{ if(e.Button==MouseButtons.Left && e.X>300 && e.Y<80) OpenMenu(); if(e.Button==MouseButtons.Right) OpenMenu(); };
+  MouseDown+=PetPointerDown;MouseMove+=PetPointerMove;MouseUp+=PetPointerUp;
+  MouseCaptureChanged+=(s,e)=>{if(!Capture)pointerDown=false;};
+  MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Right)OpenMenu();};
 #if UITEST
   Shown+=(s,e)=>{OpenMenu();var qa=new Timer{Interval=1500};qa.Tick+=(o,a)=>{qa.Stop();using(var bmp=new Bitmap(menu.Width,menu.Height)){menu.DrawToBitmap(bmp,new Rectangle(0,0,bmp.Width,bmp.Height));bmp.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"界面布局检查.png"));}Close();};qa.Start();};
 #endif
   FormClosed+=(s,e)=>{timer.Stop();input.Dispose();LeaveRoom();Save();DisposeRenderCache();};
  }
  SaveData LoadSave(){foreach(string file in new[]{path,path+".bak"})try {using(var f=File.OpenRead(file))return (SaveData)new DataContractJsonSerializer(typeof(SaveData)).ReadObject(f);}catch{}return new SaveData();}
- void Save(){try {string temp=path+".tmp";using(var f=File.Create(temp))new DataContractJsonSerializer(typeof(SaveData)).WriteObject(f,data);if(File.Exists(path))File.Replace(temp,path,path+".bak");else File.Move(temp,path);}catch(Exception e){System.Diagnostics.Debug.WriteLine("存档失败："+e.Message);}}
+ bool Save(){try {string temp=path+".tmp";using(var f=File.Create(temp))new DataContractJsonSerializer(typeof(SaveData)).WriteObject(f,data);if(File.Exists(path))File.Replace(temp,path,path+".bak");else File.Move(temp,path);return true;}catch(Exception e){System.Diagnostics.Debug.WriteLine("存档失败："+e.Message);return false;}}
  void Spawn(){
   int type=GameBalance.PickFish(data.Pond,random.NextDouble(),random.NextDouble());PointF start=KeyPoint(random.Next(45));float heading=(float)(random.NextDouble()*Math.PI*2),speed=0.28f+(float)random.NextDouble()*0.44f;
   fishes.Add(new Fish{X=start.X-pond.X,Y=start.Y-pond.Y,V=speed,TargetSpeed=speed,Heading=heading,TargetHeading=heading,Phase=(float)(random.NextDouble()*Math.PI*2),Depth=0.18f+(float)random.NextDouble()*0.63f,Size=0.86f+(float)random.NextDouble()*0.31f,TurnIn=random.Next(55,125),Type=type,Shape=type%6});
  }
- void ReadInput(){InputMonitor.InputEvent value;int count=0;while(count++<128&&input.TryRead(out value)){if(room!=null&&room.Connected)room.Send("INPUT");if(value.Key==InputMonitor.MouseClick&&value.Window==Handle){var point=PointToClient(new Point(value.X,value.Y));if(value.Button==0x201&&FishInsideWater(point.X-pond.X,point.Y-pond.Y,0))CatchAt(point,-1);continue;}int key=value.Key==InputMonitor.MouseClick?44:KeyIndex(value.Key);if(key>=0)Catch(key);}}
+ void ReadInput(){InputMonitor.InputEvent value;int count=0;while(count++<128&&input.TryRead(out value)){if(room!=null&&room.Connected)room.Send("INPUT");if(value.Key==InputMonitor.MouseClick&&(value.Window==Handle||IsPondScreenPoint(value.X,value.Y)))continue;int key=value.Key==InputMonitor.MouseClick?44:KeyIndex(value.Key);if(key>=0)Catch(key);}}
  int KeyIndex(int vk){string rows1="QWERTYUIOP",rows2="ASDFGHJKL",rows3="ZXCVBNM"; char c=(char)vk; int i=rows1.IndexOf(c); if(i>=0)return i; i=rows2.IndexOf(c);if(i>=0)return 11+i; i=rows3.IndexOf(c);if(i>=0)return 22+i; if(vk>=48&&vk<=57)return 33+(vk==48?9:vk-49); if(vk>=96&&vk<=105)return 33+(vk==96?9:vk-97); if(vk==8)return 10; if(vk==32)return 32; if(vk==13)return 43; if(vk==186)return 20;if(vk==222)return 21;if(vk==188)return 29;if(vk==190)return 30;if(vk==191)return 31; return -1;}
  PointF attackPoint;
  void Catch(int index){CatchAt(KeyPoint(index),index);}

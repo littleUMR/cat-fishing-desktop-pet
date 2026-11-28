@@ -23,8 +23,8 @@ partial class Pet {
   if(hide!=hiddenForFullscreen){hiddenForFullscreen=hide;ShowWindow(Handle,hide?0:4);if(!hide)PresentSurface();}
  }
  void AddSettingToggle(string title,string description,int top,bool enabled,Action<bool> changed){
-  var row=new PondCard{Left=12,Top=top,Width=438,Height=51};row.Controls.Add(MakeLabel(title,12,4,290,22,true));var hint=MakeLabel(description,12,27,300,18,false);hint.Font=new Font("Microsoft YaHei UI",7.5f);row.Controls.Add(hint);
-  var toggle=new CheckBox{Appearance=Appearance.Button,TextAlign=ContentAlignment.MiddleCenter,Left=335,Top=10,Width=88,Height=30,Checked=enabled,FlatStyle=FlatStyle.Flat,Font=new Font("Microsoft YaHei UI",9,FontStyle.Bold)};
+  var row=new PondCard{Left=12,Top=top,Width=438,Height=39};row.Controls.Add(MakeLabel(title,12,1,290,20,true));var hint=MakeLabel(description,12,21,300,16,false);hint.Font=new Font("Microsoft YaHei UI",7.5f);row.Controls.Add(hint);
+  var toggle=new CheckBox{Appearance=Appearance.Button,TextAlign=ContentAlignment.MiddleCenter,Left=335,Top=5,Width=88,Height=29,Checked=enabled,FlatStyle=FlatStyle.Flat,Font=new Font("Microsoft YaHei UI",9,FontStyle.Bold)};
   Action refresh=()=>{toggle.Text=toggle.Checked?"已开启":"已关闭";toggle.BackColor=toggle.Checked?green:Color.LightGray;};refresh();toggle.CheckedChanged+=(s,e)=>{refresh();changed(toggle.Checked);Save();};row.Controls.Add(toggle);content.Controls.Add(row);
  }
 }
